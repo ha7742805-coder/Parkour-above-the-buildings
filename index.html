@@ -2,13 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <title>لعبة باركور وألغاز 3D</title>
+  <title>لعبة باركور وألغاز 3D - نسخة مطورة</title>
   <style>
-    body { margin: 0; overflow: hidden; font-family: Tahoma, Arial, sans-serif; background: #121620; color: #fff; }
+    body { margin: 0; overflow: hidden; font-family: Tahoma, Arial, sans-serif; background: #101522; color: #fff; }
     #hud {
       position: fixed; top: 14px; right: 14px; z-index: 10;
-      background: rgba(15, 20, 32, 0.78); padding: 12px 16px; border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.14); line-height: 1.7;
+      background: rgba(15, 20, 32, 0.82); padding: 12px 16px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.14); line-height: 1.75; max-width: 440px;
     }
     #controls-bar {
       position: fixed; top: 14px; left: 14px; z-index: 10; display: flex; gap: 8px;
@@ -19,26 +19,26 @@
     }
     button:hover { background: #3182ce; }
     button.skip { background: #d69e2e; color: #1a202c; }
-    #start-overlay, #puzzle-modal {
+    #start-overlay, #puzzle-modal, #win-modal {
       position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
-      background: rgba(8, 12, 20, 0.85);
+      background: rgba(8, 12, 20, 0.88);
     }
     .card {
-      background: #1a2234; padding: 24px; border-radius: 14px; width: 340px; text-align: center;
-      border: 1px solid rgba(255,255,255,0.15);
+      background: #1a2234; padding: 24px; border-radius: 14px; width: 370px; text-align: center;
+      border: 1px solid rgba(255,255,255,0.16);
     }
     .diff-btns { display: flex; gap: 8px; justify-content: center; margin: 16px 0; }
     input {
-      width: 80%; padding: 8px; border-radius: 8px; border: 1px solid #4a5568;
+      width: 85%; padding: 9px; border-radius: 8px; border: 1px solid #4a5568;
       background: #0f172a; color: #fff; text-align: center; font-size: 16px; margin-bottom: 12px;
     }
   </style>
 </head>
 <body>
   <div id="hud">
-    <div>المرحلة: <span id="lvl-text">1</span> | الصعوبة: <span id="diff-text">وسط</span></div>
-    <div>الحركة: WASD أو الأسهم | قفز: Space | شقلبة: F | تدوير الكاميرا: سحب بالماوس</div>
-    <div id="status-text">اقترب من البوابة المضيئة لحل اللغز وفتح الطريق.</div>
+    <div>المرحلة: <span id="lvl-text">1</span> / 3 | الصعوبة: <span id="diff-text">وسط</span></div>
+    <div>الحركة: WASD أو الأسهم | قفز: Space | شقلبة: F | كاميرا: سحب بالماوس</div>
+    <div id="status-text">اقفز بين المنصات ثم اقترب من البوابة الحمراء لحل اللغز.</div>
   </div>
 
   <div id="controls-bar">
@@ -49,7 +49,7 @@
   <div id="start-overlay">
     <div class="card">
       <h2>اختر مستوى الصعوبة</h2>
-      <p>أكمل القفزات والشقلبات وحل اللغز لعبور المرحلة.</p>
+      <p>3 مراحل باركور + شقلبات + ألغاز متنوعة لعبور كل بوابة.</p>
       <div class="diff-btns">
         <button data-diff="easy">سهل</button>
         <button data-diff="medium">وسط</button>
@@ -60,13 +60,21 @@
 
   <div id="puzzle-modal" style="display:none;">
     <div class="card">
-      <h3>لغز عبور المرحلة</h3>
+      <h3 id="puzzle-title">لغز عبور المرحلة</h3>
       <p id="puzzle-question"></p>
-      <input type="number" id="puzzle-answer" placeholder="اكتب الناتج" />
+      <input type="text" id="puzzle-answer" placeholder="اكتب الإجابة" />
       <div>
         <button id="submit-puzzle">تحقق</button>
         <button id="close-puzzle" style="background:#4a5568;">إغلاق</button>
       </div>
+    </div>
+  </div>
+
+  <div id="win-modal" style="display:none;">
+    <div class="card">
+      <h2>مبروك! أنهيت جميع المراحل</h2>
+      <p>يمكنك إعادة اللعب أو تغيير الصعوبة.</p>
+      <button id="restart-btn">لعب من جديد</button>
     </div>
   </div>
 
@@ -81,56 +89,81 @@
     import * as THREE from 'three';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x141b2d);
-    scene.fog = new THREE.FogExp2(0x141b2d, 0.015);
+    scene.background = new THREE.Color(0x12192b);
+    scene.fog = new THREE.FogExp2(0x12192b, 0.014);
 
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // إضاءة لتحسين المظهر
-    const hemiLight = new THREE.HemisphereLight(0xaad4ff, 0x2d3748, 1.1);
-    scene.add(hemiLight);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    dirLight.position.set(12, 24, 10);
+    scene.add(new THREE.HemisphereLight(0xbbe1fa, 0x1b262c, 1.2));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(14, 26, 12);
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    // بناء شخصية بشرية بسيطة (جذع، رأس، ذراعان، ساقان)
+    // شخصية بمفاصل مستقلة
     const player = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+    const rig = new THREE.Group();
+    rig.position.y = 1.25;
+    player.add(rig);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.55 });
     const shirtMat = new THREE.MeshStandardMaterial({ color: 0x3182ce, roughness: 0.4 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2d3748, roughness: 0.7 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xe53e3e, roughness: 0.5 });
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.4), shirtMat);
-    torso.position.y = 1.25;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.9, 0.4), shirtMat);
     torso.castShadow = true;
-    player.add(torso);
+    rig.add(torso);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), skinMat);
-    head.position.y = 2.0;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), skinMat);
+    head.position.set(0, 0.76, 0);
     head.castShadow = true;
-    player.add(head);
+    rig.add(head);
 
-    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.8, 0.32), pantsMat);
-    leftLeg.position.set(-0.18, 0.4, 0);
-    leftLeg.castShadow = true;
-    player.add(leftLeg);
+    function createLimb(w, h, d, mat, pivotX, pivotY) {
+      const pivot = new THREE.Group();
+      pivot.position.set(pivotX, pivotY, 0);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.y = -h / 2;
+      mesh.castShadow = true;
+      pivot.add(mesh);
+      return pivot;
+    }
 
-    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.8, 0.32), pantsMat);
-    rightLeg.position.set(0.18, 0.4, 0);
-    rightLeg.castShadow = true;
-    player.add(rightLeg);
+    const leftArm = createLimb(0.24, 0.78, 0.26, skinMat, -0.5, 0.4);
+    const rightArm = createLimb(0.24, 0.78, 0.26, skinMat, 0.5, 0.4);
+    const leftLeg = createLimb(0.28, 0.82, 0.3, pantsMat, -0.19, -0.45);
+    const rightLeg = createLimb(0.28, 0.82, 0.3, pantsMat, 0.19, -0.45);
 
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.42), shoeMat);
+    leftShoe.position.set(0, -0.82, 0.05);
+    leftLeg.add(leftShoe);
+
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.42), shoeMat);
+    rightShoe.position.set(0, -0.82, 0.05);
+    rightLeg.add(rightShoe);
+
+    rig.add(leftArm, rightArm, leftLeg, rightLeg);
     scene.add(player);
 
-    // منصات الباركور وبوابة اللغز والهدف
+    function resetPose() {
+      rig.position.y = 1.25;
+      rig.rotation.x = 0;
+      leftArm.rotation.x = 0;
+      rightArm.rotation.x = 0;
+      leftLeg.rotation.x = 0;
+      rightLeg.rotation.x = 0;
+    }
+
     const platforms = [];
     const levelGroup = new THREE.Group();
     scene.add(levelGroup);
 
+    const TOTAL_LEVELS = 3;
     let gateMesh, goalMesh, currentPuzzle;
     let gateUnlocked = false;
     let level = 1;
@@ -154,59 +187,90 @@
       return mesh;
     }
 
-    function generatePuzzle(lvl, diff) {
-      const factor = diff === 'easy' ? 5 : diff === 'medium' ? 12 : 25;
-      const a = (lvl * 3) + Math.floor(Math.random() * factor) + 2;
-      const b = Math.floor(Math.random() * factor) + 2;
-      return { question: `ما ناتج ${a} + ${b} ؟`, answer: a + b };
+    // ألغاز متنوعة حسب المرحلة والصعوبة
+    function getPuzzleForLevel(lvl, diff) {
+      if (lvl === 1) {
+        const a = diff === 'easy' ? 6 : diff === 'medium' ? 14 : 24;
+        const b = diff === 'easy' ? 4 : diff === 'medium' ? 9 : 17;
+        return {
+          title: 'لغز المرحلة 1: حسابي',
+          question: `ما ناتج (${a} × 2) - ${b} ؟`,
+          check: (val) => Number(val) === (a * 2 - b)
+        };
+      }
+      if (lvl === 2) {
+        const start = diff === 'easy' ? 2 : diff === 'medium' ? 5 : 10;
+        const step = diff === 'easy' ? 3 : diff === 'medium' ? 4 : 6;
+        const n1 = start, n2 = start + step, n3 = start + step * 2, n4 = start + step * 3;
+        return {
+          title: 'لغز المرحلة 2: متتالية أرقام',
+          question: `أكمل النمط: ${n1} ، ${n2} ، ${n3} ، ${n4} ، ؟`,
+          check: (val) => Number(val) === (start + step * 4)
+        };
+      }
+      return {
+        title: 'لغز المرحلة 3: منطق وذكاء',
+        question: 'ما الشيء الذي يمشي بلا رجلين ويدخل الأذنين بلا استئذان؟ (اكتب كلمة واحدة)',
+        check: (val) => ['الصوت', 'صوت'].includes(val.trim())
+      };
     }
 
     function buildLevel(lvl) {
       while (levelGroup.children.length > 0) levelGroup.remove(levelGroup.children[0]);
       platforms.length = 0;
       gateUnlocked = false;
+      document.getElementById('win-modal').style.display = 'none';
 
       const s = diffConfig[difficulty].gapScale;
-      // منصة البداية
-      addPlatform(0, 0, 0, 7, 1, 7, 0x2b6cb0);
-      // منصات قفز متتالية
-      addPlatform(0, 1.2, -9 * s, 5, 1, 5, 0x4a5568);
-      addPlatform(2.5, 2.4, -18 * s, 4.5, 1, 5, 0x4a5568);
-      addPlatform(-1.5, 3.2, -27 * s, 5, 1, 6, 0x4a5568);
+      const yOffset = (lvl - 1) * 0.8;
 
-      // منصة اللغز وبوابة الإغلاق
+      addPlatform(0, 0, 0, 7, 1, 7, 0x2b6cb0);
+      addPlatform(0, 1.2 + yOffset, -9 * s, 5, 1, 5, 0x4a5568);
+      addPlatform(2.8, 2.3 + yOffset, -18 * s, 4.5, 1, 5, 0x4a5568);
+      addPlatform(-2.0, 3.2 + yOffset, -27 * s, 5, 1, 6, 0x4a5568);
+
       const puzzleZ = -36 * s;
-      addPlatform(0, 3.5, puzzleZ, 8, 1, 8, 0x2d3748);
+      const puzzleY = 3.5 + yOffset;
+      addPlatform(0, puzzleY, puzzleZ, 8, 1, 8, 0x2d3748);
 
       gateMesh = new THREE.Mesh(
         new THREE.BoxGeometry(6, 4.5, 0.6),
         new THREE.MeshStandardMaterial({ color: 0xe53e3e, transparent: true, opacity: 0.75 })
       );
-      gateMesh.position.set(0, 6.2, puzzleZ - 3.5);
+      gateMesh.position.set(0, puzzleY + 2.7, puzzleZ - 3.5);
       levelGroup.add(gateMesh);
 
-      currentPuzzle = generatePuzzle(lvl, difficulty);
+      currentPuzzle = getPuzzleForLevel(lvl, difficulty);
 
-      // منصة النهاية بعد البوابة
       const goalZ = puzzleZ - 11 * s;
-      addPlatform(0, 3.5, goalZ, 7, 1, 7, 0x2f855a);
+      addPlatform(0, puzzleY, goalZ, 7, 1, 7, 0x2f855a);
       goalMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(1.4, 1.4, 0.4, 24),
         new THREE.MeshStandardMaterial({ color: 0x48bb78, emissive: 0x22543d })
       );
-      goalMesh.position.set(0, 4.2, goalZ);
+      goalMesh.position.set(0, puzzleY + 0.7, goalZ);
       levelGroup.add(goalMesh);
 
       player.position.set(0, 1, 0);
+      player.rotation.set(0, 0, 0);
+      resetPose();
       velY = 0;
       isFlipping = false;
       flipProgress = 0;
-      player.rotation.set(0, 0, 0);
+
       document.getElementById('lvl-text').textContent = lvl;
-      document.getElementById('status-text').textContent = 'اقفز بين المنصات ثم اقترب من البوابة الحمراء لحل اللغز.';
+      document.getElementById('status-text').textContent = `المرحلة ${lvl}: اقفز للبوابة الحمراء لحل (${currentPuzzle.title}).`;
     }
 
-    // التحكم والحركة والشقلبة
+    function advanceLevel() {
+      if (level < TOTAL_LEVELS) {
+        level += 1;
+        buildLevel(level);
+      } else {
+        document.getElementById('win-modal').style.display = 'flex';
+      }
+    }
+
     const keys = {};
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
@@ -221,7 +285,6 @@
     });
     window.addEventListener('keyup', (e) => (keys[e.code] = false));
 
-    // دوران الكاميرا حول الشخصية بالماوس
     let yaw = 0, pitch = 0.35, dragging = false, lastX = 0, lastY = 0;
     renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
     window.addEventListener('pointerup', () => (dragging = false));
@@ -232,12 +295,12 @@
       lastX = e.clientX; lastY = e.clientY;
     });
 
-    // واجهة الصعوبة واللغز والتخطي
     document.querySelectorAll('[data-diff]').forEach((btn) => {
       btn.addEventListener('click', () => {
         difficulty = btn.dataset.diff;
         document.getElementById('diff-text').textContent = diffConfig[difficulty].label;
         document.getElementById('start-overlay').style.display = 'none';
+        level = 1;
         buildLevel(level);
       });
     });
@@ -246,8 +309,9 @@
       document.getElementById('start-overlay').style.display = 'flex';
     });
 
-    document.getElementById('skip-btn').addEventListener('click', () => {
-      level += 1;
+    document.getElementById('skip-btn').addEventListener('click', advanceLevel);
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      level = 1;
       buildLevel(level);
     });
 
@@ -257,6 +321,7 @@
     function openPuzzle() {
       if (gateUnlocked || puzzleOpen) return;
       puzzleOpen = true;
+      document.getElementById('puzzle-title').textContent = currentPuzzle.title;
       document.getElementById('puzzle-question').textContent = currentPuzzle.question;
       document.getElementById('puzzle-answer').value = '';
       modal.style.display = 'flex';
@@ -270,26 +335,30 @@
     });
 
     document.getElementById('submit-puzzle').addEventListener('click', () => {
-      const val = Number(document.getElementById('puzzle-answer').value);
-      if (val === currentPuzzle.answer) {
+      const val = document.getElementById('puzzle-answer').value;
+      if (currentPuzzle.check(val)) {
         gateUnlocked = true;
         gateMesh.visible = false;
         modal.style.display = 'none';
         puzzleOpen = false;
-        document.getElementById('status-text').textContent = 'أحسنت! البوابة فُتحت، اقفز نحو المنصة الخضراء لإنهاء المرحلة.';
+        document.getElementById('status-text').textContent = 'تم حل اللغز وفتح البوابة! اقفز للمنصة الخضراء.';
       } else {
         alert('إجابة غير صحيحة، حاول مرة أخرى.');
       }
     });
 
-    let velY = 0, grounded = false, isFlipping = false, flipProgress = 0;
+    let velY = 0, grounded = false, isFlipping = false, flipProgress = 0, runCycle = 0;
     const clock = new THREE.Clock();
 
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
 
-      if (document.getElementById('start-overlay').style.display === 'none' && !puzzleOpen) {
+      const startVisible = document.getElementById('start-overlay').style.display !== 'none';
+      const winVisible = document.getElementById('win-modal').style.display !== 'none';
+
+      if (!startVisible && !winVisible && !puzzleOpen) {
         const speed = diffConfig[difficulty].speed;
         let moveForward = 0, moveRight = 0;
         if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
@@ -303,15 +372,14 @@
           .addScaledVector(forwardVec, moveForward)
           .addScaledVector(rightVec, moveRight);
 
-        if (moveVec.lengthSq() > 0) {
+        const isMoving = moveVec.lengthSq() > 0;
+        if (isMoving) {
           moveVec.normalize();
           player.position.x += moveVec.x * speed * dt;
           player.position.z += moveVec.z * speed * dt;
-          const targetAngle = Math.atan2(moveVec.x, moveVec.z);
-          player.rotation.y = targetAngle;
+          player.rotation.y = Math.atan2(moveVec.x, moveVec.z);
         }
 
-        // الجاذبية والاصطدام بالمنصات
         velY -= 28 * dt;
         const prevY = player.position.y;
         player.position.y += velY * dt;
@@ -328,34 +396,52 @@
           }
         }
 
-        // حركة الشقلبة أثناء القفز
         if (isFlipping) {
-          flipProgress += dt * 3.6;
-          player.rotation.x = Math.min(Math.PI * 2, flipProgress * Math.PI * 2);
-          if (flipProgress >= 1) {
+          flipProgress += dt * 3.1;
+          const t = Math.min(flipProgress, 1);
+          rig.rotation.x = -t * Math.PI * 2;
+          const tuck = Math.sin(t * Math.PI);
+          rig.position.y = 1.25 - tuck * 0.15;
+          leftLeg.rotation.x = tuck * 1.25;
+          rightLeg.rotation.x = tuck * 1.25;
+          leftArm.rotation.x = -tuck * 0.9;
+          rightArm.rotation.x = -tuck * 0.9;
+          if (t >= 1) {
             isFlipping = false;
-            player.rotation.x = 0;
+            resetPose();
           }
+        } else if (!grounded) {
+          rig.rotation.x = 0;
+          leftLeg.rotation.x = 0.6;
+          rightLeg.rotation.x = -0.5;
+          leftArm.rotation.x = -2.2;
+          rightArm.rotation.x = -2.2;
+        } else if (isMoving) {
+          runCycle += dt * 13;
+          rig.rotation.x = 0.14;
+          rig.position.y = 1.25 + Math.abs(Math.sin(runCycle)) * 0.08;
+          leftLeg.rotation.x = Math.sin(runCycle) * 0.85;
+          rightLeg.rotation.x = -Math.sin(runCycle) * 0.85;
+          leftArm.rotation.x = -Math.sin(runCycle) * 0.75;
+          rightArm.rotation.x = Math.sin(runCycle) * 0.75;
+        } else {
+          resetPose();
+          rig.position.y = 1.25 + Math.sin(elapsed * 2.5) * 0.025;
         }
 
-        // منع عبور البوابة المغلقة وفتح نافذة اللغز
         if (!gateUnlocked && gateMesh && Math.abs(player.position.z - gateMesh.position.z) < 1.0 && Math.abs(player.position.x - gateMesh.position.x) < 3.4) {
           openPuzzle();
         }
 
-        // الوصول لهدف المرحلة
         if (goalMesh && player.position.distanceTo(goalMesh.position) < 2.0) {
-          level += 1;
-          buildLevel(level);
+          advanceLevel();
         }
 
-        // السقوط خارج المنصات
         if (player.position.y < -12) {
           buildLevel(level);
         }
       }
 
-      // الكاميرا خلف الشخصية
       const dist = 7.5;
       const camX = player.position.x + Math.sin(yaw) * Math.cos(pitch) * dist;
       const camY = player.position.y + 2.2 + Math.sin(pitch) * dist;
